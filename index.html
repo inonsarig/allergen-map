@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>מפת אלרגנים נשאפים בישראל</title>
+<meta name="description" content="מפה אינטראקטיבית של צמחים אלרגניים בישראל — אזורי תפוצה ועונות פריחה.">
+<style>
+  :root{--tree:#2e7d51;--grass:#c9962b;--herb:#8a4fbf;--bg:#f5f7f4;--panel:#fff;--ink:#1f2a24;--muted:#6b7a72;--line:#dce5df;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI","Assistant",Arial,sans-serif;background:var(--bg);color:var(--ink);}
+  header{padding:18px 22px 4px;text-align:center;}
+  header h1{margin:0;font-size:24px;}
+  header p{margin:4px 0 0;color:var(--muted);font-size:14px;}
+  .toolbar{display:flex;gap:8px;justify-content:center;margin:10px 0 2px;flex-wrap:wrap;}
+  .toolbar button{padding:7px 14px;border:1px solid var(--line);background:#fff;border-radius:9px;cursor:pointer;font-size:13px;font-weight:600;color:var(--ink);transition:.15s;}
+  .toolbar button:hover{border-color:#9bb3a6;background:#f3f7f3;}
+  .wrap{display:flex;flex-wrap:wrap;gap:16px;padding:14px 18px 30px;max-width:1280px;margin:0 auto;align-items:flex-start;}
+  .mapcol{flex:1 1 360px;min-width:330px;}
+  .sidecol{flex:1 1 380px;min-width:320px;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.04);}
+  .months{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;}
+  .months button{flex:1 1 auto;min-width:44px;padding:7px 4px;border:1px solid var(--line);background:#fff;border-radius:9px;cursor:pointer;font-size:13px;color:var(--ink);transition:.15s;}
+  .months button:hover{border-color:#9bb3a6;}
+  .months button.active{background:#234b3a;color:#fff;border-color:#234b3a;font-weight:600;}
+  .months .allbtn{flex:1 1 100%;background:#eef3ef;}
+  .months .allbtn.active{background:#234b3a;color:#fff;}
+  .cats{display:flex;gap:6px;margin:10px 0 2px;}
+  .cats button{flex:1;padding:7px;border:1px solid var(--line);background:#fff;border-radius:9px;cursor:pointer;font-size:13px;font-weight:600;}
+  .cats button[data-cat="tree"].active{background:var(--tree);color:#fff;border-color:var(--tree);}
+  .cats button[data-cat="grass"].active{background:var(--grass);color:#fff;border-color:var(--grass);}
+  .cats button[data-cat="herb"].active{background:var(--herb);color:#fff;border-color:var(--herb);}
+  .cats button[data-cat="all"].active{background:#234b3a;color:#fff;border-color:#234b3a;}
+  svg{width:100%;height:auto;display:block;}
+  .region{stroke:#ffffff;stroke-width:.8;cursor:pointer;transition:fill .2s;}
+  .region.hov{stroke:#234b3a;stroke-width:1.6;}
+  .border{fill:none;stroke:#374a40;stroke-width:1.7;stroke-linejoin:round;pointer-events:none;}
+  .water{fill:#7fb6d8;stroke:#eaf4fb;stroke-width:.8;pointer-events:none;}
+  .rlabel{font-size:8.3px;fill:#28332c;pointer-events:none;text-anchor:middle;font-weight:700;paint-order:stroke;stroke:#ffffff;stroke-width:2px;stroke-linejoin:round;}
+  .sealabel{font-size:11px;fill:#6ba6c9;font-weight:700;}
+  .legend{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:12px;color:var(--muted);flex-wrap:wrap;}
+  .legbar{height:12px;width:160px;border-radius:6px;background:linear-gradient(90deg,#5e4fa2,#3288bd,#66c2a5,#abdda4,#e6f598,#fee08b,#fdae61,#f46d43,#d53e4f,#9e0142);}
+  .hint{font-size:12.5px;color:var(--muted);margin:8px 2px 0;}
+  .listhdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+  .listhdr h2{font-size:16px;margin:0;}
+  .count{font-size:12px;color:var(--muted);}
+  #search{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font-size:14px;margin-bottom:10px;font-family:inherit;}
+  #search:focus{outline:none;border-color:#9bb3a6;}
+  .plist{display:flex;flex-direction:column;gap:7px;max-height:660px;overflow:auto;padding-left:4px;}
+  .pitem{border:1px solid var(--line);border-radius:11px;padding:9px 11px;cursor:pointer;transition:.15s;background:#fff;}
+  .pitem:hover{border-color:#9bb3a6;}
+  .pitem.dim{opacity:.4;}
+  .pitem.open{border-color:#234b3a;box-shadow:0 2px 8px rgba(0,0,0,.07);}
+  .pitem .top{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  .pitem .nm{font-weight:700;font-size:14.5px;}
+  .pitem .sci{font-style:italic;color:var(--muted);font-size:12px;font-weight:400;}
+  .dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block;}
+  .blooming{font-size:11px;background:#e7f4ec;color:#1d6b41;border-radius:20px;padding:2px 8px;white-space:nowrap;}
+  .body{margin-top:8px;font-size:13px;line-height:1.55;display:none;}
+  .pitem.open .body{display:block;}
+  .meta{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px;}
+  .chip{font-size:11.5px;background:#f0f4f1;border:1px solid var(--line);border-radius:20px;padding:3px 9px;color:#3a4a42;}
+  .chip.season{background:#fef4e0;border-color:#f0dcb0;}
+  .barwrap{display:flex;gap:3px;margin-top:8px;}
+  .mcell{flex:1;height:18px;border-radius:3px;background:#eef1ee;display:flex;align-items:center;justify-content:center;font-size:8px;color:#aab4ae;}
+  .mcell.on{color:#fff;font-weight:700;}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#234b3a;color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:50;}
+  .toast.show{opacity:1;}
+  footer{text-align:center;font-size:11.5px;color:var(--muted);padding:0 20px 26px;line-height:1.6;}
+  @media print{
+    body{background:#fff;}
+    .toolbar,.months,.cats,#search,.hint{display:none !important;}
+    .card{border:none;box-shadow:none;}
+    .wrap{display:block;}
+    .plist{max-height:none;overflow:visible;}
+    .pitem .body{display:block !important;}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🌿 מפת אלרגנים נשאפים בישראל</h1>
+  <p>אזורי תפוצה ועונות פריחה של צמחים אלרגניים — לפי נתוני IAACI · בחרו חודש כדי לראות מה פורח עכשיו</p>
+  <div class="toolbar">
+    <button id="shareBtn">🔗 העתקת קישור לתצוגה</button>
+    <button id="printBtn">🖨️ הדפסה / שמירה כ-PDF</button>
+  </div>
+</header>
+<div class="wrap">
+  <div class="mapcol">
+    <div class="card">
+      <div class="months" id="months"></div>
+      <div class="cats" id="cats">
+        <button data-cat="all" class="active">הכול</button>
+        <button data-cat="tree">עצים</button>
+        <button data-cat="grass">דגניים</button>
+        <button data-cat="herb">עשבים ושיחים</button>
+      </div>
+      <svg id="map" xmlns="http://www.w3.org/2000/svg" aria-label="מפת ישראל">
+        <defs><clipPath id="ilclip"><path id="clipMain"></path></clipPath></defs>
+        <rect id="sea" x="0" y="0" height="100%" fill="#dbeef8"></rect>
+        <text id="sealbl" class="sealabel"></text>
+        <g clip-path="url(#ilclip)">
+          <rect id="landbase" x="0" y="0" width="100%" height="100%" fill="#eef2ec"></rect>
+          <g id="regions"></g>
+          <g id="water"></g>
+        </g>
+        <path id="borderMain" class="border"></path>
+        <g id="labels"></g>
+      </svg>
+      <div class="legend">
+        <span>מספר צמחים פעילים באזור:</span><span>מעט</span><span class="legbar"></span><span>הרבה</span>
+      </div>
+      <div class="hint" id="maphint"></div>
+    </div>
+  </div>
+  <div class="sidecol">
+    <div class="card">
+      <div class="listhdr"><h2 id="listtitle">צמחים אלרגניים</h2><span class="count" id="count"></span></div>
+      <input id="search" type="search" placeholder="🔎 חיפוש צמח לפי שם...">
+      <div class="plist" id="plist"></div>
+    </div>
+  </div>
+</div>
+<footer>
+  המקור: תרשים "תפוצת אלרגנים נשאפים בישראל — זמני פריחה ואזורים" של האיגוד הישראלי לאלרגיה ואימונולוגיה קלינית (IAACI). השיטה (Acacia) והינבוט (Prosopis) נוספו ממקורות אקלים-בריאות (MDPI/Thermo Fisher).<br>
+  גבול השטח מבוסס על נתוני GeoJSON אמיתיים (כולל יהודה, שומרון ובקעת הירדן). חלוקת האזורים להמחשה בלבד. המפה אינה תחליף לייעוץ רפואי — עונות הפריחה משתנות בין שנים ואזורים.
+</footer>
+<div class="toast" id="toast"></div>
+<script>
+const GEO={"border": "M 58.3,394.9 L 83.7,368.8 L 99.5,348.0 L 126.3,300.1 L 127.2,292.9 L 130.8,291.1 L 144.3,255.3 L 148.9,246.0 L 164.5,190.3 L 169.0,164.8 L 170.8,162.0 L 174.4,145.9 L 174.0,143.2 L 176.4,131.4 L 176.0,127.5 L 176.8,124.4 L 178.9,122.6 L 181.0,108.2 L 180.6,100.5 L 185.0,98.2 L 189.1,98.7 L 194.2,101.9 L 196.9,99.5 L 199.6,94.4 L 201.9,85.8 L 201.6,84.0 L 199.5,82.8 L 205.6,56.5 L 206.5,48.1 L 216.3,49.5 L 218.3,48.6 L 222.0,49.9 L 223.6,49.3 L 224.6,47.1 L 229.0,48.5 L 238.4,45.5 L 240.3,46.9 L 242.2,46.1 L 243.6,47.9 L 243.8,50.8 L 249.7,55.9 L 261.0,53.8 L 263.6,49.0 L 272.6,48.8 L 273.2,44.3 L 278.0,41.8 L 277.4,39.1 L 279.8,28.7 L 279.2,21.3 L 280.5,20.4 L 280.9,17.3 L 283.5,13.2 L 283.6,9.8 L 287.3,11.6 L 287.4,14.8 L 293.3,18.8 L 313.0,7.8 L 325.5,47.1 L 321.3,82.3 L 306.3,121.5 L 301.5,114.2 L 299.8,113.9 L 297.9,119.5 L 297.9,123.2 L 296.1,124.7 L 295.8,127.4 L 297.3,128.8 L 301.7,127.2 L 302.2,128.3 L 296.9,129.9 L 295.5,128.5 L 291.2,129.8 L 290.3,131.8 L 290.6,134.8 L 284.8,136.9 L 283.7,139.4 L 285.2,144.6 L 286.2,145.4 L 285.2,152.0 L 285.9,153.7 L 283.6,157.8 L 284.0,159.6 L 283.3,161.4 L 283.8,164.2 L 286.2,167.2 L 284.7,168.0 L 284.2,169.9 L 285.2,172.7 L 282.7,180.7 L 282.9,186.6 L 281.7,191.5 L 283.2,209.0 L 282.9,216.2 L 285.3,221.6 L 283.1,233.7 L 281.1,237.7 L 280.8,246.4 L 276.4,253.4 L 279.9,262.2 L 280.1,268.4 L 277.9,278.5 L 281.7,287.8 L 279.5,298.6 L 282.2,309.5 L 270.7,336.3 L 268.3,378.2 L 267.0,384.5 L 264.4,390.6 L 260.4,396.6 L 256.0,408.3 L 256.0,411.3 L 257.8,415.9 L 264.9,427.4 L 265.9,433.8 L 265.1,439.4 L 259.9,450.4 L 259.2,468.8 L 256.2,472.0 L 251.5,472.7 L 246.4,479.0 L 244.6,489.0 L 246.4,494.6 L 245.4,497.9 L 242.7,498.9 L 241.2,504.6 L 238.7,505.8 L 237.7,512.4 L 238.5,514.0 L 235.6,516.3 L 233.9,523.8 L 228.2,530.4 L 223.6,540.9 L 221.3,557.2 L 216.9,567.2 L 217.0,573.0 L 220.4,587.4 L 214.2,598.6 L 213.3,622.8 L 215.6,627.1 L 213.9,643.0 L 210.0,643.4 L 206.6,652.1 L 208.2,655.5 L 205.6,656.9 L 204.5,661.1 L 202.5,663.0 L 202.7,677.7 L 194.4,697.3 L 191.3,713.1 L 192.8,717.9 L 192.4,722.7 L 185.6,737.4 L 185.6,744.9 L 181.6,743.9 L 174.0,754.5 L 170.2,745.6 L 168.8,737.1 L 167.1,733.8 L 168.9,724.0 L 164.8,715.5 L 163.4,698.6 L 161.8,696.7 L 155.7,678.9 L 124.7,583.0 L 118.7,577.9 L 113.5,575.4 L 112.7,573.7 L 111.7,570.2 L 111.9,565.7 L 114.7,561.9 L 115.1,558.1 L 108.9,549.3 L 108.1,545.9 L 108.9,544.1 L 108.8,537.7 L 105.5,521.9 L 89.5,486.9 L 66.9,416.1 L 61.2,400.4 L 58.3,394.9 Z", "regions": [{"r": "coastal_dunes", "d": "M 58.3,394.9 L 83.7,368.8 L 99.5,348.0 L 126.3,300.1 L 126.7,296.6 L 137.9,342.8 L 123.1,358.5 L 122.8,440.6 L 109.9,453.5 L 87.1,465.4 L 82.5,465.2 L 66.9,416.1 L 61.2,400.4 L 58.3,394.9 Z"}, {"r": "negev_north", "d": "M 109.9,453.5 L 122.7,440.6 L 123.1,439.0 L 123.1,358.5 L 137.9,342.8 L 157.3,358.8 L 162.2,360.6 L 186.2,380.8 L 201.4,375.9 L 235.5,382.2 L 236.9,384.5 L 236.9,423.8 L 205.5,442.2 L 201.4,457.6 L 188.9,466.2 L 179.5,485.2 L 109.9,453.5 Z"}, {"r": "paran", "d": "M 82.5,465.2 L 87.1,465.4 L 137.3,526.5 L 137.3,531.2 L 150.5,568.2 L 182.5,574.0 L 187.0,578.8 L 190.2,586.8 L 160.0,622.2 L 147.9,654.8 L 124.7,583.1 L 118.7,577.9 L 113.5,575.4 L 112.7,573.7 L 111.7,570.2 L 111.9,565.7 L 114.7,561.9 L 115.1,558.1 L 108.9,549.3 L 108.1,545.9 L 108.9,544.1 L 108.8,537.7 L 105.5,521.9 L 89.5,486.9 L 82.5,465.2 Z"}, {"r": "negev_highlands", "d": "M 87.1,465.4 L 109.9,453.5 L 179.4,485.1 L 188.9,466.2 L 201.4,457.6 L 219.3,473.3 L 219.3,518.1 L 231.0,527.2 L 187.0,578.8 L 182.5,574.0 L 150.5,568.2 L 137.3,531.2 L 137.3,526.5 L 87.1,465.4 Z M 147.9,654.8 L 160.0,622.1 L 190.2,586.8 L 213.9,605.4 L 213.3,622.5 L 152.0,667.4 L 147.9,654.8 Z"}, {"r": "coastal", "d": "M 126.7,296.6 L 127.2,292.9 L 130.9,291.1 L 144.3,255.3 L 148.9,246.0 L 164.5,190.3 L 169.0,164.8 L 171.1,160.9 L 171.4,168.3 L 194.1,199.8 L 190.6,208.7 L 197.1,238.8 L 192.6,254.6 L 199.9,278.6 L 198.1,282.9 L 164.5,302.6 L 127.4,297.7 L 126.7,296.6 Z M 173.0,152.0 L 174.3,145.9 L 174.0,143.2 L 176.4,131.4 L 176.0,127.5 L 176.8,124.4 L 178.9,122.6 L 181.0,108.2 L 180.6,100.5 L 185.0,98.2 L 189.1,98.7 L 190.3,99.4 L 193.4,104.4 L 193.4,144.1 L 173.0,152.0 Z"}, {"r": "arava", "d": "M 201.4,457.6 L 205.5,442.2 L 236.9,423.9 L 249.0,440.2 L 249.7,464.4 L 254.5,472.3 L 251.5,472.7 L 246.4,479.0 L 244.6,489.0 L 246.4,494.6 L 245.4,497.9 L 242.7,498.9 L 241.2,504.6 L 238.7,505.9 L 237.8,512.4 L 238.5,514.0 L 235.6,516.3 L 233.9,523.8 L 231.0,527.2 L 219.3,518.1 L 219.3,473.4 L 201.4,457.6 Z M 190.2,586.8 L 187.0,578.8 L 228.0,530.8 L 223.6,540.9 L 221.3,557.2 L 216.9,567.2 L 217.0,573.0 L 220.4,587.4 L 214.2,598.6 L 213.9,605.4 L 190.2,586.8 Z M 152.0,667.4 L 213.3,622.5 L 215.6,627.1 L 213.9,643.0 L 210.0,643.5 L 206.6,652.1 L 208.2,655.5 L 205.6,656.9 L 204.5,661.1 L 202.5,663.0 L 202.7,677.7 L 194.4,697.3 L 191.3,713.1 L 192.8,717.9 L 192.4,722.7 L 185.6,737.4 L 185.6,744.9 L 181.5,743.9 L 174.0,754.5 L 170.2,745.6 L 168.8,737.1 L 167.1,733.8 L 168.9,724.0 L 164.8,715.5 L 163.4,698.6 L 161.8,696.7 L 152.0,667.4 Z"}, {"r": "shephelah", "d": "M 127.4,297.7 L 164.5,302.5 L 198.1,282.9 L 194.5,316.9 L 206.3,326.5 L 201.4,375.9 L 186.2,380.8 L 162.2,360.6 L 157.3,358.9 L 137.9,342.8 L 127.4,297.7 Z"}, {"r": "judean_hills", "d": "M 190.6,208.7 L 194.1,199.8 L 198.9,195.9 L 209.0,174.5 L 222.2,169.4 L 238.5,145.9 L 256.6,147.3 L 254.1,175.7 L 257.1,183.1 L 258.3,194.8 L 251.2,208.2 L 255.9,239.3 L 248.6,249.8 L 248.6,287.7 L 241.3,298.0 L 239.9,313.4 L 249.8,339.1 L 235.5,382.2 L 201.4,375.9 L 206.3,326.6 L 194.5,316.9 L 198.1,282.9 L 199.9,278.6 L 192.6,254.6 L 197.1,238.8 L 190.6,208.7 Z"}, {"r": "jezreel", "d": "M 171.1,160.9 L 173.0,152.0 L 193.3,144.0 L 193.4,104.4 L 218.0,126.9 L 223.2,126.9 L 238.5,145.9 L 222.2,169.5 L 209.0,174.5 L 198.9,195.9 L 194.1,199.8 L 171.4,168.3 L 171.1,160.9 Z"}, {"r": "upper_galilee", "d": "M 199.5,82.8 L 205.5,56.5 L 206.5,48.1 L 216.3,49.5 L 218.3,48.6 L 222.0,49.9 L 223.6,49.3 L 224.6,47.1 L 229.0,48.5 L 238.4,45.5 L 240.3,46.9 L 242.2,46.1 L 243.6,47.9 L 243.9,50.8 L 249.7,55.9 L 261.0,53.8 L 263.6,49.0 L 266.7,49.0 L 287.4,73.9 L 263.1,95.6 L 247.2,94.0 L 245.7,95.2 L 201.7,84.9 L 201.5,83.9 L 199.5,82.8 Z"}, {"r": "jordan_valley", "d": "M 235.5,382.2 L 249.7,339.1 L 239.9,313.4 L 241.3,298.0 L 248.6,287.7 L 248.6,249.8 L 255.9,239.2 L 251.2,208.2 L 258.3,194.8 L 282.1,196.3 L 283.2,209.0 L 282.9,216.2 L 285.3,221.6 L 283.1,233.7 L 281.1,237.7 L 280.8,246.4 L 276.5,253.4 L 279.9,262.2 L 280.1,268.4 L 277.9,278.5 L 281.7,287.8 L 279.5,298.6 L 282.2,309.5 L 270.7,336.3 L 268.3,378.2 L 267.0,384.5 L 264.4,390.6 L 260.4,396.6 L 256.0,408.3 L 256.0,411.3 L 257.8,415.9 L 264.9,427.4 L 265.8,433.8 L 265.1,439.4 L 259.9,450.4 L 259.2,468.8 L 256.2,472.0 L 254.5,472.3 L 249.7,464.4 L 249.0,440.2 L 236.9,423.8 L 236.9,384.5 L 235.5,382.2 Z"}, {"r": "lower_galilee", "d": "M 190.3,99.4 L 194.2,101.8 L 196.9,99.5 L 199.6,94.4 L 201.9,85.8 L 201.7,84.9 L 245.7,95.2 L 247.2,94.0 L 263.1,95.6 L 272.5,123.0 L 270.6,138.1 L 260.5,142.5 L 256.6,147.3 L 238.5,145.9 L 223.3,126.9 L 218.0,126.9 L 193.4,104.4 L 190.3,99.4 Z"}, {"r": "beit_shean", "d": "M 254.1,175.7 L 256.6,147.3 L 260.5,142.5 L 270.6,138.1 L 285.9,147.5 L 285.2,152.0 L 285.9,153.7 L 283.6,157.8 L 284.0,159.6 L 283.3,161.4 L 283.9,164.2 L 286.2,167.2 L 284.7,168.0 L 284.2,169.9 L 285.2,172.7 L 282.7,180.7 L 282.9,186.6 L 281.7,191.5 L 282.1,196.3 L 258.3,194.8 L 257.1,183.1 L 254.1,175.7 Z"}, {"r": "hula", "d": "M 266.7,49.0 L 272.6,48.8 L 273.2,44.3 L 278.0,41.8 L 277.4,39.1 L 279.8,28.7 L 279.2,21.3 L 280.5,20.4 L 280.9,17.3 L 282.9,14.2 L 305.2,37.3 L 289.0,74.1 L 287.4,73.9 L 266.7,49.0 Z"}, {"r": "kinneret", "d": "M 263.1,95.6 L 287.4,73.9 L 289.0,74.1 L 291.4,76.3 L 296.1,107.6 L 306.8,120.2 L 306.3,121.5 L 301.6,114.2 L 299.8,114.0 L 297.9,119.5 L 297.9,123.2 L 296.1,124.7 L 295.8,127.4 L 297.3,128.8 L 301.7,127.2 L 302.2,128.3 L 296.9,129.9 L 295.5,128.5 L 291.3,129.8 L 290.3,131.8 L 290.6,134.8 L 284.8,136.9 L 283.7,139.5 L 285.2,144.6 L 286.2,145.4 L 285.9,147.5 L 270.6,138.1 L 272.5,123.0 L 263.1,95.6 Z"}, {"r": "golan", "d": "M 289.0,74.1 L 305.2,37.3 L 321.2,33.7 L 325.5,47.1 L 321.3,82.3 L 306.8,120.2 L 296.1,107.7 L 291.4,76.3 L 289.0,74.1 Z"}, {"r": "hermon", "d": "M 282.9,14.2 L 283.5,13.2 L 283.6,9.8 L 287.3,11.6 L 287.4,14.8 L 293.3,18.7 L 313.0,7.8 L 321.2,33.7 L 305.2,37.3 L 282.9,14.2 Z"}], "water": {"kinneret": {"cx": 287.9, "cy": 105.8, "rx": 12.5, "ry": 19.6}, "deadsea": {"d": "M 267.8,309.7 L 276.2,350.8 L 276.2,419.4 L 267.8,462.6 L 261.1,419.4 L 261.1,350.8 L 267.8,309.7 Z"}}, "rlabel": {"coastal_dunes": [97.0, 381.8], "negev_north": [180.0, 404.2], "paran": [131.2, 560.0], "negev_highlands": [168.1, 501.6], "coastal": [174.5, 223.8], "arava": [178.6, 687.2], "shephelah": [170.8, 334.6], "judean_hills": [222.4, 266.6], "jezreel": [201.6, 156.5], "upper_galilee": [241.9, 65.2], "jordan_valley": [259.9, 324.9], "lower_galilee": [236.5, 113.7], "beit_shean": [270.1, 167.6], "hula": [289.1, 43.0], "kinneret": [283.6, 110.8], "golan": [306.8, 79.3], "hermon": [306.7, 26.2]}, "viewBox": "0 0 340 768", "seaW": 54};
+const MONTHS=["ינואר","פברואר","מרץ","אפריל","מאי","יוני","יולי","אוגוסט","ספטמבר","אוקטובר","נובמבר","דצמבר"];
+const MSHORT=["ינו","פבר","מרץ","אפר","מאי","יונ","יול","אוג","ספט","אוק","נוב","דצמ"];
+const ALL=["hermon","golan","hula","upper_galilee","kinneret","lower_galilee","jezreel","beit_shean","jordan_valley","coastal","coastal_dunes","shephelah","judean_hills","negev_north","negev_highlands","arava","paran"];
+const REGION_NAMES={hermon:"חרמון",golan:"רמת הגולן",hula:"עמק החולה",upper_galilee:"גליל עליון",kinneret:"בקעת כנרות",lower_galilee:"גליל תחתון",jezreel:"עמק יזרעאל",beit_shean:"עמק בית שאן",jordan_valley:"בקעת הירדן",coastal:"מישור החוף",coastal_dunes:"חולות החוף",shephelah:"שפלה",judean_hills:"הרי יהודה ושומרון",negev_north:"נגב צפוני",negev_highlands:"הר הנגב",arava:"הערבה",paran:"נחל פארן"};
+
+const PLANTS=[
+ {id:"olive",cat:"tree",nm:"זית",sci:"Olea europaea",regions:["negev_north","coastal","shephelah","judean_hills","jezreel","lower_galilee"],months:[4,5],
+  desc:"עץ ים-תיכוני ירוק-עד עם פריחה לבנבנה זעירה, נפוץ בכל הארץ. מהאלרגנים השכיחים והחזקים בישראל — שיא באביב, ועלול לגרום לנזלת, גירוי עיניים וקוצר נשימה."},
+ {id:"pecan",cat:"tree",nm:"פקאן",sci:"Carya illinoinensis",regions:["coastal","jezreel","hula"],months:[4,5],
+  desc:"עץ נשיר גדול ממשפחת האגוזיים, נטוע בעיקר במטעים. אבקתו אלרגנית ועשויה להגיב בהצלבה עם אבקת אגוזי-עץ אחרים."},
+ {id:"cypress",cat:"tree",nm:"ברוש",sci:"Cupressus",regions:["judean_hills","shephelah","coastal","lower_galilee","upper_galilee","golan","hermon"],months:[3,4,5],
+  desc:"עץ מחט ירוק-עד נפוץ בגינון ובשדרות. משחרר כמויות אבקה גדולות בסוף החורף ובאביב — מגורמי האלרגיה הבולטים של העונה הזו."},
+ {id:"oak",cat:"tree",nm:"אלון",sci:"Quercus",regions:["judean_hills","shephelah","lower_galilee","upper_galilee","golan","hermon"],months:[3,4],
+  desc:"עץ אופייני לחורש הים-תיכוני. אבקתו נישאת ברוח ואלרגנית בעונת האביב."},
+ {id:"pine",cat:"tree",nm:"אורן",sci:"Pinus",regions:["judean_hills","jezreel","lower_galilee","upper_galilee"],months:[4],
+  desc:"עץ מחט נפוץ ביערות נטועים, מפזר אבקה צהובה בכמות עצומה. נחשב בעל אלרגניות נמוכה יחסית — לרוב גורם גירוי מקומי יותר מאלרגיה אמיתית."},
+ {id:"eucalyptus",cat:"tree",nm:"איקליפטוס",sci:"Eucalyptus",regions:["negev_north","shephelah","coastal","jezreel","beit_shean","kinneret","upper_galilee"],months:[2,3,4,5,6,7,8,9],peak:"בעיקר פברואר–אפריל",
+  desc:"עץ ירוק-עד שמקורו באוסטרליה, נפוץ מאוד. פורח לאורך תקופה ארוכה (שיא בסוף החורף); אבקתו אלרגנית."},
+ {id:"date",cat:"tree",nm:"תמר",sci:"Phoenix dactylifera",regions:["arava","jordan_valley","beit_shean","jezreel","coastal"],months:[3,4],
+  desc:"דקל אופייני לבקעות ולמדבר. אבקת עצי הזכר אלרגנית ונפוצה במיוחד באזורי מטעי התמרים."},
+ {id:"acacia",cat:"tree",nm:"שיטה (Acacia)",sci:"Vachellia / Acacia",regions:["arava","jordan_valley","negev_north","negev_highlands","paran"],months:[2,3,4],peak:"סוף החורף–אביב",
+  desc:"עץ השיטה (=acacia) — עץ מדברי קוצני האופייני לערבה, לנגב ולבקעת ים המלח. בישראל נחשב לאלרגן חזק (בניגוד לאזורים אחרים בעולם), פורח בעיקר בסוף החורף ובאביב, ובעל תגובה צולבת רחבה עם מלחית, ירבוז, כף-אווז, ינבוט, דקל ודגנים."},
+ {id:"prosopis",cat:"tree",nm:"ינבוט (מסקיט)",sci:"Prosopis",en:"Mesquite",regions:["arava","jordan_valley","negev_north","coastal","paran"],months:[3,4,5,6],peak:"אביב–תחילת הקיץ",
+  desc:"עץ/שיח ממשפחת הקטניות. המין הפולש ינבוט המסקיט (Prosopis juliflora) נפוץ בערבה, בבקעות ובמישור החוף הדרומי, והמין המקומי ינבוט השדה גדל בשדות ובשטחים מופרים. אלרגן חזק עם תגובה צולבת רחבה; פורח באביב ובתחילת הקיץ, לעיתים פעמיים בשנה."},
+
+ {id:"bermuda",cat:"grass",nm:"יבלית",sci:"Cynodon dactylon",en:"Bermuda grass",regions:ALL,months:[3,4,5,6,7,8,9,10,11,12],peak:"אביב–סתיו",
+  desc:"דשא זוחל נפוץ ביותר בכל הארץ, פורח עונה ארוכה. אלרגן דגני מרכזי עם תגובה צולבת רחבה למיני דגן אחרים."},
+ {id:"kikuyu",cat:"grass",nm:"קיקויו",sci:"Pennisetum clandestinum",en:"Kikuyu",regions:ALL,months:[3,4,5,6,7,8,9,10,11,12],peak:"קיץ",
+  desc:"דשא מרבדים אגרסיבי נפוץ בגינון. תורם לעומס אבקת הדגנים בעונה החמה."},
+ {id:"zoysia",cat:"grass",nm:"זויסיה",sci:"Zoysia",en:"Zoysia",regions:ALL,months:[4,5,6,7,8,9],peak:"קיץ",
+  desc:"דשא נוי עמיד ליובש ולדריכה. מוסיף לעומס אבקת הדגנים."},
+ {id:"johnson",cat:"grass",nm:"דורה",sci:"Sorghum halepense",en:"Johnson grass",regions:ALL,months:[5,6,7,8,9],peak:"קיץ",
+  desc:"דגן בר גבוה ופולשני בשולי שדות ודרכים. אבקתו אלרגנית בחודשי הקיץ."},
+ {id:"poa",cat:"grass",nm:"סיסנית",sci:"Poa",en:"Blue grass",regions:ALL,months:[3,4,5,6],peak:"אביב",
+  desc:"דגן נפוץ בכרי דשא ובשטחים פתוחים. אלרגן אביבי שכיח."},
+ {id:"bromus",cat:"grass",nm:"ברומית",sci:"Bromus",en:"Brome",regions:ALL,months:[3,4,5],peak:"אביב",
+  desc:"דגן בר שכיח בשדות בר ובשטחים פתוחים. אבקה אלרגנית בעיקר באביב."},
+ {id:"lolium",cat:"grass",nm:"זון",sci:"Lolium",en:"Rye grass",regions:ALL,months:[3,4,5,6],peak:"אביב",
+  desc:"מהדגנים האלרגניים הבולטים, נפוץ במדשאות, בשדות ובשולי דרכים."},
+ {id:"phleum",cat:"grass",nm:"איטן",sci:"Phleum",en:"Timothy grass",regions:ALL,months:[4,5,6],peak:"אביב–קיץ",
+  desc:"דגן ייחוס קלאסי בבדיקות אלרגיה לדגנים בעולם. אלרגן חזק עם תגובה צולבת רחבה."},
+ {id:"dactylis",cat:"grass",nm:"ציבורת",sci:"Dactylis glomerata",en:"Orchard grass",regions:ALL,months:[4,5,6,7],peak:"אביב–קיץ",
+  desc:"דגן רב-שנתי נפוץ בשטחים פתוחים. אלרגן דגני שכיח."},
+
+ {id:"salsola",cat:"herb",nm:"מלחית",sci:"Salsola kali",regions:["coastal_dunes"],months:[8,9,10],
+  desc:"עשב ממשפחת הסלקיים הגדל בחולות מליחים סמוך לחוף. אבקתו אלרגנית בסוף הקיץ ובסתיו, עם תגובה צולבת למיני מלחית אחרים."},
+ {id:"kochia",cat:"herb",nm:"קוכיה",sci:"Bassia / Kochia",regions:["negev_north","coastal"],months:[8,9,10],
+  desc:"שיח חד-שנתי עמיד ליובש, נפוץ בנגב ובמישור החוף הדרומי. אלרגן סתווי."},
+ {id:"chenopodium",cat:"herb",nm:"כף-אווז",sci:"Chenopodium album",en:"Lamb's quarters",regions:ALL,months:[5,6,7,8],
+  desc:"עשב בר נפוץ בשדות ובשטחים מופרים בכל הארץ. אבקה אלרגנית בחודשי הקיץ."},
+ {id:"amaranth",cat:"herb",nm:"ירבוז",sci:"Amaranthus",en:"Amaranth",regions:ALL,months:[5,6,7,8,9],
+  desc:"עשב בר קיצי נפוץ מאוד בשטחים מעובדים ומופרים. אלרגן קיצי שכיח, מקבוצת הסלקיים-ירבוזיים."},
+ {id:"parietaria",cat:"herb",nm:"כתלית יהודה",sci:"Parietaria judaica",en:"Pellitory",regions:["coastal","judean_hills","shephelah","lower_galilee","upper_galilee"],months:[3,4,5,6,7,8,9,10,11,12],peak:"מרץ–דצמבר",
+  desc:"עשב רב-שנתי הגדל על קירות, גדרות וסלעים לחים. פורח עונה ארוכה במיוחד ונחשב לאלרגן חשוב בסביבה העירונית."},
+ {id:"urtica",cat:"herb",nm:"סרפד",sci:"Urtica",en:"Nettle",regions:["negev_north","coastal","shephelah","judean_hills","jezreel","lower_galilee","upper_galilee"],months:[12,1,2,3,4,5,6],peak:"חורף–אביב",
+  desc:"עשב בר עוקצני נפוץ בשטחים לחים ומופרים, מצפון הנגב ועד הגליל העליון. פורח בעיקר בחורף ובאביב."},
+ {id:"art_arborescens",cat:"herb",nm:"לענה שיחנית",sci:"Artemisia arborescens",regions:["coastal","judean_hills","shephelah","lower_galilee","upper_galilee"],months:[4,5,6,7,8,9,10],peak:"אביב–סתיו",
+  desc:"שיח ריחני כסוף ממשפחת המורכבים, נפוץ בחוף ובהרים. אבקתו אלרגנית, בעיקר לקראת הסתיו."},
+ {id:"art_monosperma",cat:"herb",nm:"לענה חד-זרעית",sci:"Artemisia monosperma",regions:["coastal_dunes"],months:[9,10],
+  desc:"שיח מייצב חולות בחוף ובמדבר. פורח בסתיו ומשחרר אבקה אלרגנית."},
+ {id:"art_sieberi",cat:"herb",nm:"לענת המדבר",sci:"Artemisia sieberi",regions:["negev_north","negev_highlands"],months:[9,10,11,12],peak:"סתיו–חורף",
+  desc:"שיח ננסי השולט בנוף הספר והנגב. אלרגן סתווי-חורפי בולט בדרום הארץ."},
+ {id:"art_judaica",cat:"herb",nm:"לענת יהודה",sci:"Artemisia judaica",regions:["paran"],months:[3,4],
+  desc:"שיח מדברי ריחני בנחלי הערבה והנגב (אזור נחל פארן). פורח באביב."},
+ {id:"plantago",cat:"herb",nm:"לחך",sci:"Plantago",en:"Plantain",regions:ALL,months:[3,4],
+  desc:"עשב בר נמוך נפוץ בכל הארץ בשולי דרכים ובכרי דשא. אבקתו אלרגנית באביב."}
+];
+const CAT_HEX={tree:"#2e7d51",grass:"#c9962b",herb:"#8a4fbf"};
+let state={month:(new Date().getMonth()+1),cat:"all",selPlant:null,selRegion:null,search:""};
+
+/* ---- URL hash state (for sharing) ---- */
+function writeHash(){
+  const h=new URLSearchParams();
+  h.set('m',state.month);
+  if(state.cat!=='all')h.set('cat',state.cat);
+  if(state.selPlant)h.set('plant',state.selPlant);
+  if(state.selRegion)h.set('region',state.selRegion);
+  if(state.search)h.set('q',state.search);
+  history.replaceState(null,'','#'+h.toString());
+}
+function readHash(){
+  const h=new URLSearchParams(location.hash.slice(1));
+  if(h.has('m'))state.month=+h.get('m');
+  if(h.has('cat'))state.cat=h.get('cat');
+  if(h.has('plant'))state.selPlant=h.get('plant');
+  if(h.has('region'))state.selRegion=h.get('region');
+  if(h.has('q'))state.search=h.get('q');
+}
+
+const monthsEl=document.getElementById("months");
+const allB=document.createElement("button");allB.className="allbtn";allB.textContent="כל השנה";allB.dataset.m="0";monthsEl.appendChild(allB);
+MONTHS.forEach((m,i)=>{const b=document.createElement("button");b.textContent=MSHORT[i];b.dataset.m=i+1;b.title=m;monthsEl.appendChild(b);});
+monthsEl.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;state.month=+b.dataset.m;state.selPlant=null;state.selRegion=null;render();});
+document.getElementById("cats").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;state.cat=b.dataset.cat;state.selPlant=null;render();});
+
+const searchEl=document.getElementById("search");
+searchEl.addEventListener("input",()=>{state.search=searchEl.value.trim();renderList();writeHash();});
+
+/* ---- share & print ---- */
+const toast=document.getElementById("toast");
+function showToast(msg){toast.textContent=msg;toast.classList.add("show");setTimeout(()=>toast.classList.remove("show"),1800);}
+document.getElementById("shareBtn").addEventListener("click",()=>{
+  writeHash();
+  const url=location.href;
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(url).then(()=>showToast("✓ הקישור הועתק ללוח")).catch(()=>showToast(url));
+  }else{showToast(url);}
+});
+document.getElementById("printBtn").addEventListener("click",()=>window.print());
+
+/* ---- build map ---- */
+const svg=document.getElementById("map");
+svg.setAttribute("viewBox",GEO.viewBox);
+document.getElementById("clipMain").setAttribute("d",GEO.border);
+document.getElementById("borderMain").setAttribute("d",GEO.border);
+document.getElementById("sea").setAttribute("width",GEO.seaW);
+const sealbl=document.getElementById("sealbl");sealbl.textContent="הים התיכון";
+sealbl.setAttribute("x",GEO.seaW*0.5);sealbl.setAttribute("y",340);sealbl.setAttribute("transform",`rotate(-90 ${GEO.seaW*0.5} 340)`);
+
+const NS="http://www.w3.org/2000/svg";
+const regG=document.getElementById("regions");
+GEO.regions.forEach(t=>{
+  const p=document.createElementNS(NS,"path");
+  p.setAttribute("d",t.d);p.setAttribute("class","region");p.dataset.region=t.r;
+  p.addEventListener("click",()=>{state.selRegion=(state.selRegion===t.r?null:t.r);state.selPlant=null;render();});
+  p.addEventListener("mouseenter",()=>p.classList.add("hov"));
+  p.addEventListener("mouseleave",()=>p.classList.remove("hov"));
+  const tt=document.createElementNS(NS,"title");tt.textContent=REGION_NAMES[t.r];p.appendChild(tt);
+  regG.appendChild(p);
+});
+const waterG=document.getElementById("water");
+const kin=GEO.water.kinneret;
+const e=document.createElementNS(NS,"ellipse");e.setAttribute("cx",kin.cx);e.setAttribute("cy",kin.cy);e.setAttribute("rx",kin.rx);e.setAttribute("ry",kin.ry);e.setAttribute("class","water");waterG.appendChild(e);
+const ds=document.createElementNS(NS,"path");ds.setAttribute("d",GEO.water.deadsea.d);ds.setAttribute("class","water");waterG.appendChild(ds);
+const labG=document.getElementById("labels");
+Object.entries(GEO.rlabel).forEach(([r,xy])=>{const t=document.createElementNS(NS,"text");t.setAttribute("x",xy[0]);t.setAttribute("y",xy[1]);t.setAttribute("class","rlabel");t.textContent=REGION_NAMES[r];labG.appendChild(t);});
+
+function active(p){return (state.cat==="all"||p.cat===state.cat)&&(state.month===0||p.months.includes(state.month));}
+function passCat(p){return state.cat==="all"||p.cat===state.cat;}
+function matchSearch(p){if(!state.search)return true;const q=state.search.toLowerCase();return p.nm.toLowerCase().includes(q)||(p.sci||"").toLowerCase().includes(q)||(p.en||"").toLowerCase().includes(q);}
+function seasonText(p){const ms=[...p.months].sort((a,b)=>a-b);return p.peak?p.peak:MONTHS[ms[0]-1]+"–"+MONTHS[ms[ms.length-1]-1];}
+
+const STOPS=[[94,79,162],[50,136,189],[102,194,165],[171,221,164],[230,245,152],[254,224,139],[253,174,97],[244,109,67],[213,62,79],[158,1,66]];
+function heat(c,maxc){
+  if(c===0)return "#eef2ec";
+  const t=(c/maxc)*(STOPS.length-1);let i=Math.min(Math.floor(t),STOPS.length-2);const f=t-i;
+  const a=STOPS[i],b=STOPS[i+1];
+  return `rgb(${Math.round(a[0]+(b[0]-a[0])*f)},${Math.round(a[1]+(b[1]-a[1])*f)},${Math.round(a[2]+(b[2]-a[2])*f)})`;
+}
+function render(){
+  [...monthsEl.children].forEach(b=>b.classList.toggle("active",+b.dataset.m===state.month));
+  [...document.getElementById("cats").children].forEach(b=>b.classList.toggle("active",b.dataset.cat===state.cat));
+  const counts={};ALL.forEach(r=>counts[r]=0);
+  PLANTS.forEach(p=>{if(active(p))p.regions.forEach(r=>counts[r]++);});
+  const maxc=Math.max(1,...Object.values(counts));
+  regG.querySelectorAll(".region").forEach(el=>{
+    const rid=el.dataset.region;
+    if(state.selPlant){const pl=PLANTS.find(x=>x.id===state.selPlant);el.style.fill=pl.regions.includes(rid)?CAT_HEX[pl.cat]:"#e9ede8";}
+    else if(state.selRegion){el.style.fill=rid===state.selRegion?"#234b3a":heat(counts[rid],maxc);}
+    else el.style.fill=heat(counts[rid],maxc);
+  });
+  renderList();renderHint();writeHash();
+}
+function renderHint(){const h=document.getElementById("maphint");
+  if(state.selPlant){const p=PLANTS.find(x=>x.id===state.selPlant);h.innerHTML=`מציג את אזורי התפוצה של <b>${p.nm}</b>. לחצו שוב על הצמח כדי לחזור.`;}
+  else if(state.selRegion){const act=PLANTS.filter(p=>active(p)&&p.regions.includes(state.selRegion));h.innerHTML=`<b>${REGION_NAMES[state.selRegion]}</b> — ${act.length} צמחים פעילים ${state.month?("ב"+MONTHS[state.month-1]):"לאורך השנה"}. לחצו שוב לביטול.`;}
+  else h.innerHTML="לחצו על אזור במפה כדי לראות אילו צמחים פורחים בו, או על צמח ברשימה כדי להאיר את אזוריו.";}
+function renderList(){
+  const listEl=document.getElementById("plist");listEl.innerHTML="";
+  let plants=PLANTS.filter(passCat).filter(matchSearch);
+  if(state.selRegion)plants=plants.filter(p=>p.regions.includes(state.selRegion));
+  plants.sort((a,b)=>(active(b)-active(a)));
+  document.getElementById("listtitle").textContent=state.selRegion?("צמחים ב"+REGION_NAMES[state.selRegion]):"צמחים אלרגניים";
+  const activeCount=plants.filter(active).length;
+  document.getElementById("count").textContent=state.month?`${activeCount} פורחים ב${MONTHS[state.month-1]} · ${plants.length} מוצגים`:`${plants.length} צמחים`;
+  if(plants.length===0){listEl.innerHTML='<div style="color:var(--muted);font-size:13px;padding:10px;">לא נמצאו צמחים תואמים.</div>';return;}
+  plants.forEach(p=>{
+    const isAct=active(p);
+    const item=document.createElement("div");
+    item.className="pitem"+(isAct?"":" dim")+(state.selPlant===p.id?" open":"");
+    const regNames=p.regions.length===ALL.length?"כל חלקי הארץ":p.regions.map(r=>REGION_NAMES[r]).join(", ");
+    const bar=Array.from({length:12},(_,i)=>{const on=p.months.includes(i+1);return `<div class="mcell${on?' on':''}" style="${on?`background:${CAT_HEX[p.cat]}`:''}" title="${MONTHS[i]}">${MSHORT[i][0]}</div>`;}).join("");
+    item.innerHTML=`<div class="top"><div><span class="dot" style="background:${CAT_HEX[p.cat]}"></span> <span class="nm">${p.nm}</span> <span class="sci">${p.sci}${p.en?` · ${p.en}`:""}</span></div>${isAct&&state.month?'<span class="blooming">פורח עכשיו</span>':''}</div>
+      <div class="body"><div>${p.desc}</div><div class="meta"><span class="chip season">🗓️ ${seasonText(p)}</span><span class="chip">📍 ${regNames}</span></div><div class="barwrap">${bar}</div></div>`;
+    item.addEventListener("click",()=>{state.selPlant=(state.selPlant===p.id?null:p.id);if(state.selPlant)state.selRegion=null;render();});
+    listEl.appendChild(item);
+  });
+}
+readHash();
+if(state.search)searchEl.value=state.search;
+render();
+</script>
+</body>
+</html>
